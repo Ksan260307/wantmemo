@@ -1,0 +1,30 @@
+name: want_lab
+description: "WANT LAB - 欲しいを、研究する。物欲管理・分析アプリ"
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  provider: ^6.1.2
+  sqflite: ^2.3.3
+  path: ^1.9.0
+  shared_preferences: ^2.2.3
+  # flutter_localizations が固定する版に合わせる（Flutter のバージョン差で衝突させないため）
+  intl: any
+  url_launcher: ^6.3.0
+  uuid: ^4.4.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
