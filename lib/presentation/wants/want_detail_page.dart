@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/format.dart';
+import '../../core/link_launcher.dart';
 import '../../core/theme.dart';
 import '../../domain/models/cooling_period.dart';
 import '../../domain/models/desire_history.dart';
@@ -177,7 +177,7 @@ class _Header extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final uri = Uri.tryParse(url);
     if (uri == null) return;
-    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final launched = await LinkLauncher.open(uri);
     if (!launched) {
       messenger.showSnackBar(const SnackBar(content: Text('リンクを開けませんでした')));
     }

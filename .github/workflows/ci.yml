@@ -1,0 +1,140 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # 意図せず壊れないよう固定する。上げるときは意識して上げること。
+  FLUTTER_VERSION: '3.24.x'
+  COVERAGE_THRESHOLD: '80'
+
+jobs:
+  verify:
+    name: 整形・静的解析・テスト
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      # sqflite_common_ffi が使う SQLite の本体。
+      - name: SQLite を用意する
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-0
+
+      - name: 依存を取得する
+        run: flutter pub get
+
+      - name: 整形を確認する
+        run: dart format --output=none --set-exit-if-changed lib test tool
+
+      - name: 静的解析する
+        run: flutter analyze --no-fatal-infos
+
+      - name: テストする
+        run: flutter test --coverage --reporter expanded
+
+      - name: カバレッジのしきい値を確認する
+        run: dart run tool/check_coverage.dart ${{ env.COVERAGE_THRESHOLD }}
+
+      - name: カバレッジを残す
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/lcov.info
+          if-no-files-found: warn
+          retention-days: 14
+
+  build-android:
+    name: Android をビルドする
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: 依存を取得する
+        run: flutter pub get
+
+      # android/ ios/ は生成物なのでリポジトリに入れていない。
+      - name: プラットフォームを用意する
+        run: bash tool/bootstrap_platforms.sh android
+
+      - name: APK を作る
+        run: flutter build apk --debug
+
+      - name: APK を残す
+        uses: actions/upload-artifact@v4
+        with:
+          name: want-lab-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 14
+
+  release:
+    name: リリースする
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [verify, build-android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: 依存を取得する
+        run: flutter pub get
+
+      - name: プラットフォームを用意する
+        run: bash tool/bootstrap_platforms.sh android
+
+      # 署名鍵は入れていないので、配布用ではなく動作確認用の APK。
+      - name: リリース APK を作る
+        run: flutter build apk --release
+
+      - name: リリースを作る
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/app/outputs/flutter-apk/app-release.apk
+          generate_release_notes: true
+          body: |
+            WANT LAB ${{ github.ref_name }}
+
+            この APK は署名されていません（動作確認用）。
+            ストア配布のときは署名設定を追加してください。

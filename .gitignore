@@ -29,3 +29,15 @@ ios/Flutter/flutter_export_environment.sh
 # OS
 .DS_Store
 Thumbs.db
+
+# カバレッジ
+coverage/
+
+# tool/bootstrap_platforms.sh が生成するもの
+/android/
+/ios/
+/web/
+/linux/
+/macos/
+/windows/
+.metadata

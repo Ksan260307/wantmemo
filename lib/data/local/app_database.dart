@@ -5,30 +5,45 @@ import 'package:sqflite/sqflite.dart';
 ///
 /// MVP はローカル完結。将来 Firestore に載せ替えるときは
 /// Repository の実装だけを差し替えれば済むよう、DB の知識をここに閉じ込める。
+///
+/// [factory] と [filePath] はテストのための口。既定ではプラットフォームの
+/// sqflite を使い、テストでは ffi のインメモリ DB を差し込む。
 class AppDatabase {
-  AppDatabase._();
+  AppDatabase({DatabaseFactory? factory, String? filePath})
+      : _factory = factory,
+        _filePath = filePath;
 
-  static final AppDatabase instance = AppDatabase._();
+  /// アプリが使う唯一のインスタンス。
+  static final AppDatabase instance = AppDatabase();
 
   static const String tableWantItems = 'want_items';
   static const String tableDesireHistory = 'desire_history';
-  static const int _version = 1;
+  static const int version = 1;
+
+  final DatabaseFactory? _factory;
+  final String? _filePath;
 
   Database? _db;
 
   Future<Database> get database async => _db ??= await _open();
 
   Future<Database> _open() async {
-    final dir = await getDatabasesPath();
-    return openDatabase(
-      p.join(dir, 'want_lab.db'),
-      version: _version,
-      onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      onCreate: _onCreate,
+    final factory = _factory ?? databaseFactory;
+    final path =
+        _filePath ?? p.join(await factory.getDatabasesPath(), 'want_lab.db');
+
+    return factory.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: version,
+        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onCreate: onCreate,
+      ),
     );
   }
 
-  Future<void> _onCreate(Database db, int version) async {
+  /// スキーマ定義。マイグレーションのテストから直接呼べるよう公開している。
+  static Future<void> onCreate(Database db, int version) async {
     await db.execute('''
       CREATE TABLE $tableWantItems (
         id TEXT PRIMARY KEY,
