@@ -53,7 +53,7 @@ jobs:
 
       - name: カバレッジを残す
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage
           path: coverage/lcov.info
@@ -90,7 +90,7 @@ jobs:
         run: flutter build apk --debug
 
       - name: APK を残す
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: want-lab-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
